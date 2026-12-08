@@ -1,4 +1,4 @@
-# 智能节点 · 交接包 v5.12.6
+# 智能节点 · 交接包 v5.12.7
 
 ## 包内文件
 
@@ -7,7 +7,7 @@
 | `smart-node.sh` | 主脚本（装到小鸡 `/root/smart-node.sh`） |
 | `smart-node-panel.html` | 命令生成面板（浏览器打开） |
 | `smart-node-cf-pages.zip` | 可直接上传 Cloudflare Pages |
-| `smart-node-github-flat-v5.12.6.zip` | GitHub 扁平上传包（无内层目录） |
+| `smart-node-github-flat-v5.12.7.zip` | GitHub 扁平上传包（无内层目录） |
 | `README.md` | 总览 |
 | `CHANGELOG.md` | 版本摘要 |
 | `DEPLOY.md` | 面板静态托管 |
@@ -44,4 +44,4 @@ SN_PROTOCOLS=vless SN_AUTO=1 bash <(curl -fsSL 你的脚本raw地址)
 
 ## 版本
 
-`SCRIPT_VERSION="5.12.6"` · 面板徽章 v5.12.6
+`SCRIPT_VERSION="5.12.7"` · 面板徽章 v5.12.7

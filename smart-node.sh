@@ -2,7 +2,7 @@
 # ============================================================
 # 智能节点 smart-node
 # 定位：NAT / 64–256MB 小鸡 · 协议自选 · 默认仅 VLESS 隧道
-# 版本：v5.12.6
+# 版本：v5.12.7
 #
 # 能力摘要
 #   · 隧道：VLESS / VMess / Trojan / SS-WS + Argo（Quick / 固定 Token）
@@ -74,7 +74,7 @@ ANYTLS_PORT=""
 ANYTLS_PASS=""
 ANYTLS_PIDFILE="/tmp/smart-node-anytls.pid"
 ANYTLS_LOG="/tmp/smart-node-anytls.log"
-SCRIPT_VERSION="5.12.6"
+SCRIPT_VERSION="5.12.7"
 SCRIPT_DATE="2026-12-08"
 KEEPALIVE_HELPER="/usr/local/bin/smart-node-keepalive"
 # 自更新主地址（可改）
@@ -4487,11 +4487,20 @@ restart_xray() {
             start_named_stack "$PORT" "$CF_TOKEN" || return
             ARGO_URL=${FIXED_HOST:-$ARGO_URL}
             save_info "$UUID" "$PORT" "" "" "" "$(get_server_addr)" "argo" ""
+            write_link_snapshot "${ARGO_URL:-}" "$UUID" "${WS_PATH:-}" 2>/dev/null || true
             success "固定隧道已重启（域名不变: ${ARGO_URL}）"
         else
             start_argo_stack "$PORT" || return
             save_info "$UUID" "$PORT" "" "" "" "$(get_server_addr)" "argo" ""
-            success "Quick 隧道已重启（临时域名可能已变，请菜单 2 看最新链接）"
+            write_link_snapshot "${ARGO_URL:-}" "$UUID" "${WS_PATH:-}" 2>/dev/null || true
+            success "Quick 隧道已重启"
+            if [[ -n ${ARGO_URL:-} ]]; then
+                info "当前域名: $ARGO_URL"
+                info "最新链接: cat /root/smart-node-link.txt"
+            else
+                warn "未解析到域名，请菜单 24 刷新或看日志"
+            fi
+            ensure_keepalive_installed quiet 2>/dev/null || true
         fi
         proto_has hy2 && start_hy2 || true
         proto_has tuic && start_tuic || true
@@ -4596,6 +4605,32 @@ status_xray() {
         echo "cloudflared : $($CLOUDFLARED_BIN --version 2>/dev/null | head -n 1)"
     fi
     echo "脚本        : v${SCRIPT_VERSION} (${SCRIPT_DATE})"
+
+    echo
+    title "----- 运维 -----"
+    if crontab -l 2>/dev/null | grep -q 'smart-node-keepalive'; then
+        success "crontab 保活: 已安装"
+    else
+        if [[ ${NODE_MODE:-} == "argo" ]]; then
+            warn "crontab 保活: 未安装（Quick 建议菜单 23；新装应已自动挂）"
+        else
+            info "crontab 保活: 未安装"
+        fi
+    fi
+    if [[ -f /root/smart-node-link.txt ]]; then
+        success "链接文件: /root/smart-node-link.txt"
+        head -1 /root/smart-node-link.txt 2>/dev/null | head -c 120
+        echo
+    else
+        [[ ${NODE_MODE:-} == "argo" ]] && warn "链接文件: 尚无（菜单 24 刷新或重启隧道）"
+    fi
+    if [[ -f ${CONFIG_DIR}/last_argo_change.txt ]]; then
+        local _t _o _n
+        _t=$(grep -m1 '^time=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+        _o=$(grep -m1 '^old=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+        _n=$(grep -m1 '^new=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+        echo "最近域名变更: ${_t:-?}  ${_o:-?} → ${_n:-?}"
+    fi
 
     echo
     title "----- 内存 -----"
@@ -5035,7 +5070,7 @@ update_script() {
 _write_keepalive_helper() {
     cat > "$KEEPALIVE_HELPER" << 'KEEP'
 #!/bin/sh
-# smart-node keepalive v5.12.6 — argo / direct / hy2 / tuic / anytls + link snapshot
+# smart-node keepalive v5.12.7 — argo / direct / hy2 / tuic / anytls + link snapshot
 INFO="/usr/local/etc/xray/node.info"
 CFG="/usr/local/etc/xray/config.json"
 XRAY="/usr/local/bin/xray"
@@ -5474,6 +5509,18 @@ tools_doctor() {
         info "cloudflared: $($CLOUDFLARED_BIN --version 2>/dev/null | head -n1)"
         info "CF 建议保持 cloudflared 为较新版本；菜单可重装/更新隧道组件"
     fi
+    echo
+    info "运维抽查："
+    if crontab -l 2>/dev/null | grep -q 'smart-node-keepalive'; then
+        success "  保活 crontab: 有"
+    else
+        warn "  保活 crontab: 无（隧道/低内存机建议菜单 23）"
+    fi
+    if [[ -f /root/smart-node-link.txt ]]; then
+        success "  链接文件: /root/smart-node-link.txt 存在"
+    else
+        warn "  链接文件: 不存在（装隧道后应有；可菜单 24）"
+    fi
     success "体检结束：请重点看时钟偏差、HTTPS 失败、进程未运行项"
 }
 
@@ -5628,7 +5675,8 @@ cli_main() {
             local one=""
             if [[ ${NODE_MODE:-reality} == "argo" ]]; then
                 ARGO_URL=${FIXED_HOST:-$ARGO_URL}
-                [[ -z $ARGO_URL ]] && { refresh_argo_url quiet >/dev/null 2>&1 || true; load_info; }
+                [[ -z $ARGO_URL && ${TUNNEL_TYPE:-quick} != "named" ]] && { refresh_argo_url quiet >/dev/null 2>&1 || true; load_info; }
+                write_link_snapshot "${ARGO_URL:-}" "${UUID:-}" "${WS_PATH:-}" 2>/dev/null || true
                 if proto_has vless && [[ -n $ARGO_URL ]]; then
                     one=$(build_argo_link "$UUID" "$ARGO_URL" "$WS_PATH" recommended 2>/dev/null)
                 elif proto_has vmess && [[ -n $ARGO_URL ]]; then
@@ -5697,6 +5745,25 @@ cli_main() {
             tools_doctor
             exit 0
             ;;
+        refresh|刷新|域名)
+            load_info
+            if [[ ${NODE_MODE:-} != "argo" ]]; then
+                warn "当前不是隧道模式"
+                exit 1
+            fi
+            if [[ ${TUNNEL_TYPE:-quick} == "named" ]]; then
+                info "固定隧道域名由 CF 控制台决定: ${FIXED_HOST:-$ARGO_URL}"
+                exit 0
+            fi
+            refresh_argo_url
+            rc=$?
+            case $rc in
+                0) success "域名已更新 → $ARGO_URL"; info "cat /root/smart-node-link.txt" ;;
+                2) info "域名未变: ${ARGO_URL:-（空）}" ;;
+                *) warn "未能从日志解析域名，请先 重启 再试"; exit 1 ;;
+            esac
+            exit 0
+            ;;
         help|-h|--help|帮助)
             echo "智能节点脚本 v${SCRIPT_VERSION}"
             echo "用法："
@@ -5725,6 +5792,7 @@ cli_main() {
             echo "  bash smart-node.sh 诊断         网络诊断"
             echo "  bash smart-node.sh 时钟         时钟检查"
             echo "  bash smart-node.sh 体检         一键体检"
+            echo "  bash smart-node.sh 刷新         刷新 Quick 域名并写链接文件"
             echo "  bash smart-node.sh 帮助         显示本说明"
             echo
             echo "协议完全自选（搭配由你决定）："

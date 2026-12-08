@@ -6,7 +6,7 @@
 - 其它协议（VMess / Trojan / Hy2 / TUIC / AnyTLS 等）**勾选才安装**
 - 支持 Alpine / Debian 等常见环境
 
-脚本版本以文件内 `SCRIPT_VERSION` 为准（当前 **v5.12.6**）。
+脚本版本以文件内 `SCRIPT_VERSION` 为准（当前 **v5.12.7**）。
 
 ## 快速使用
 

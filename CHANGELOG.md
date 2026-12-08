@@ -1,23 +1,19 @@
 # 变更摘要
 
+## v5.12.7 · 2026-12-08
+- **第二轮审计**
+  - 状态页增加运维块：保活 crontab、链接文件、最近域名变更
+  - 一键体检增加保活/链接文件抽查
+  - CLI 新增 `刷新`（刷新 Quick 域名并写链接文件）
+  - `推荐` 输出前同步落盘链接文件
+  - Quick 重启后自动补保活 + 打印域名/链接路径
+  - 固定隧道重启也写 `/root/smart-node-link.txt`
+
 ## v5.12.6 · 2026-12-08
-- **审计优化**
-  - 隧道建立成功后立即写入 `/root/smart-node-link.txt`
-  - Quick 安装完成后**自动挂 crontab 保活**（不再只靠口头提醒菜单 23）
-  - 装完下一步提示增加链接文件路径
-  - `node.info` 继续 `chmod 600`（含 Token）
-- 说明不变：trycloudflare 域名无法跨重启固定（Cloudflare 限制）
+- 隧道就绪写链接文件；Quick 装完自动保活
 
 ## v5.12.5 · 2026-12-08
-- 域名变化时自动写 `/root/smart-node-link.txt` 与 `last_argo_change.txt`
-- 保活重建隧道后同步更新链接；菜单 2/24 醒目提示
-
-## v5.12.4
-- 脚本头部精简；交接包文档重梳
-
-## v5.12.x
-- 在线脚本 + 面板内存档推荐 + 抗封锁搭配评估
-- SN_AUTO / SN_REUSE / SN_PANEL_MEM；智能裁剪重协议
+- 域名变更可感知 + last_argo_change + 菜单提示
 
 ## 更早
-- Argo Quick/固定隧道、REALITY、协议自选、低内存路径
+- 见历史提交；协议自选、Argo Quick/Named、REALITY、低内存路径
