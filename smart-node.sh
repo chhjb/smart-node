@@ -2,7 +2,7 @@
 # ============================================================
 # 智能节点 smart-node
 # 定位：NAT / 64–256MB 小鸡 · 协议自选 · 默认仅 VLESS 隧道
-# 版本：v5.12.5
+# 版本：v5.12.6
 #
 # 能力摘要
 #   · 隧道：VLESS / VMess / Trojan / SS-WS + Argo（Quick / 固定 Token）
@@ -74,7 +74,7 @@ ANYTLS_PORT=""
 ANYTLS_PASS=""
 ANYTLS_PIDFILE="/tmp/smart-node-anytls.pid"
 ANYTLS_LOG="/tmp/smart-node-anytls.log"
-SCRIPT_VERSION="5.12.5"
+SCRIPT_VERSION="5.12.6"
 SCRIPT_DATE="2026-12-08"
 KEEPALIVE_HELPER="/usr/local/bin/smart-node-keepalive"
 # 自更新主地址（可改）
@@ -2178,6 +2178,7 @@ start_argo_stack() {
         if [[ -n $url ]]; then
             ARGO_URL=${url#https://}
             success "隧道已建立（${label}）: $ARGO_URL"
+            write_link_snapshot "$ARGO_URL" "${UUID:-}" "${WS_PATH:-}" 2>/dev/null || true
             return 0
         fi
         warn "传输方式 ${label} 未能建立，换下一种重试..."
@@ -3959,7 +3960,12 @@ install_node_argo() {
     if has_tunnel_proto; then
         NODE_MODE="argo"
         save_info "$UUID" "$PORT" "" "" "" "$SERVER_IP" "argo" ""
+        write_link_snapshot "${ARGO_URL:-}" "$UUID" "${WS_PATH:-}" 2>/dev/null || true
         success "节点安装完成！隧道=$mode 协议=${EXTRA_PROTOCOLS:-vless}"
+        # Quick 依赖 nohup+保活；装完自动挂 crontab，避免重启后隧道消失
+        if [[ $mode == "quick" || ${TUNNEL_TYPE:-quick} == "quick" ]]; then
+            ensure_keepalive_installed quiet 2>/dev/null || true
+        fi
     else
         NODE_MODE="direct"
         save_info "$UUID" "$PORT" "" "" "" "$SERVER_IP" "direct" ""
@@ -3971,13 +3977,15 @@ install_node_argo() {
     echo "1) 下方【推荐链接】长按复制 → 客户端导入"
     echo "2) 多协议可用菜单 4 导出订阅"
     echo "3) 日常: bash /root/smart-node.sh"
+    echo "4) 最新链接文件: cat /root/smart-node-link.txt"
     if has_tunnel_proto; then
         if [[ $mode == "named" ]]; then
             echo -e "${GREEN}固定域名: ${FIXED_HOST}${NC}"
             echo -e "${YELLOW}CF：路径留空；URL=http://127.0.0.1:${PORT}${NC}"
-            echo -e "${YELLOW}建议菜单 23 保活；全超时而 Quick 通 → 域名可能被墙${NC}"
+            echo -e "${YELLOW}建议菜单 23 确认保活；全超时而 Quick 通 → 域名可能被墙${NC}"
         else
-            echo -e "${YELLOW}Quick 域名会变：菜单 23 保活 + 菜单 24 刷新${NC}"
+            echo -e "${YELLOW}Quick 域名重启会变（CF 限制）；已自动尝试挂保活${NC}"
+            echo -e "${YELLOW}变了之后: 菜单 24 刷新，或 cat /root/smart-node-link.txt${NC}"
         fi
     fi
     if proto_has hy2 || proto_has tuic; then
@@ -5027,7 +5035,7 @@ update_script() {
 _write_keepalive_helper() {
     cat > "$KEEPALIVE_HELPER" << 'KEEP'
 #!/bin/sh
-# smart-node keepalive v5.12.5 — argo / direct / hy2 / tuic / anytls + link snapshot
+# smart-node keepalive v5.12.6 — argo / direct / hy2 / tuic / anytls + link snapshot
 INFO="/usr/local/etc/xray/node.info"
 CFG="/usr/local/etc/xray/config.json"
 XRAY="/usr/local/bin/xray"
@@ -5203,6 +5211,27 @@ esac
 exit 0
 KEEP
     chmod +x "$KEEPALIVE_HELPER" 2>/dev/null || true
+}
+
+# 静默安装保活（安装完成后自动调用；已存在则跳过）
+ensure_keepalive_installed() {
+    local quiet=${1:-}
+    _write_keepalive_helper 2>/dev/null || return 1
+    if ! command -v crontab >/dev/null 2>&1; then
+        [[ $quiet == quiet ]] || warn "无 crontab，跳过自动保活（可稍后菜单 23）"
+        return 1
+    fi
+    local marker="# smart-node-keepalive"
+    local ct line
+    ct=$(crontab -l 2>/dev/null || true)
+    if echo "$ct" | grep -q 'smart-node-keepalive'; then
+        [[ $quiet == quiet ]] || info "保活已存在，跳过"
+        return 0
+    fi
+    line="*/2 * * * * ${KEEPALIVE_HELPER} >/dev/null 2>&1 ${marker}"
+    (echo "$ct"; echo "$line") | crontab - 2>/dev/null || return 1
+    [[ $quiet == quiet ]] || success "已自动安装 crontab 保活（每 2 分钟）"
+    return 0
 }
 
 setup_keepalive() {
