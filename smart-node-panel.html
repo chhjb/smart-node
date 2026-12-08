@@ -84,8 +84,8 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
 </style>
 </head>
 <body>
-<h1>智能节点<span class="badge">v5.12.7</span></h1>
-<p class="sub">自由勾选协议 · 生成 SSH 命令 · 对齐脚本 v5.12.7 · 数据只在本机浏览器</p>
+<h1>智能节点<span class="badge">v5.12.8</span></h1>
+<p class="sub">自由勾选协议 · 生成 SSH 命令 · 对齐脚本 v5.12.8 · 数据只在本机浏览器</p>
 
 <!-- 智能推荐（可折叠逻辑：始终可见但简短） -->
 <div class="card">
@@ -205,9 +205,10 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
     <label><input type="radio" name="act" value="sub" />订阅</label>
     <label><input type="radio" name="act" value="status" />状态</label>
     <label><input type="radio" name="act" value="check" />体检</label>
+    <label><input type="radio" name="act" value="update" />更新脚本</label>
     <label><input type="radio" name="act" value="purge" />清理</label>
   </div>
-  <p class="hint">推荐=只输出一行链接；刷新域名=更新 Quick 并写 /root/smart-node-link.txt；状态含保活与链接文件</p>
+  <p class="hint">推荐=一行链接；刷新=更新 Quick 域名；更新脚本=拉最新版；状态含保活与链接文件</p>
   <div class="seg" id="fmtSeg">
     <label><input type="radio" name="fmt" value="one" checked />单行命令</label>
     <label><input type="radio" name="fmt" value="multi" />多行</label>
@@ -219,10 +220,10 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
   </div>
   <div class="box" id="liveSummary">组合：—</div>
   <div class="out" id="outCmd">点击「生成命令」</div>
-  <p class="hint" id="outTip">安装后可用：bash /root/smart-node.sh 状态 | 刷新 | 推荐；或 cat /root/smart-node-link.txt</p>
+  <p class="hint" id="outTip">安装后：bash /root/smart-node.sh 状态 | 刷新 | 推荐 | 更新；或 cat /root/smart-node-link.txt · 面板 https://chhjb.github.io/smart-node/</p>
 </div>
 
-<footer>面板 v5.12.7 · 脚本 5.12.7+ · 保活/链接文件/刷新已对齐 · 无后端</footer>
+<footer>面板 v5.12.8 · 脚本 5.12.8+ · 保活/链接文件/刷新已对齐 · 无后端</footer>
 
 <div class="sticky">
   <div class="inner">
@@ -454,6 +455,7 @@ function buildCmd(){
       sub:"订阅",
       status:"状态",
       check:"体检",
+      update:"更新",
       purge:"清理 --强制"
     };
     var cmd="bash /root/smart-node.sh "+(map[a]||"链接");

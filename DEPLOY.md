@@ -1,7 +1,9 @@
 # 智能节点（smart-node）详细部署说明
 
-版本配套：**v5.8.5**  
+版本配套：**v5.12.8**（脚本以 SCRIPT_VERSION 为准）  
 适用：NAT 小鸡 / Alpine / 低内存 / 无公网 IP（仅域名 SSH）等环境。
+
+**在线面板：** https://chhjb.github.io/smart-node/
 
 ---
 

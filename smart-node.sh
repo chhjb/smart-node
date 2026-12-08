@@ -2,7 +2,7 @@
 # ============================================================
 # 智能节点 smart-node
 # 定位：NAT / 64–256MB 小鸡 · 协议自选 · 默认仅 VLESS 隧道
-# 版本：v5.12.7
+# 版本：v5.12.8
 #
 # 能力摘要
 #   · 隧道：VLESS / VMess / Trojan / SS-WS + Argo（Quick / 固定 Token）
@@ -74,7 +74,7 @@ ANYTLS_PORT=""
 ANYTLS_PASS=""
 ANYTLS_PIDFILE="/tmp/smart-node-anytls.pid"
 ANYTLS_LOG="/tmp/smart-node-anytls.log"
-SCRIPT_VERSION="5.12.7"
+SCRIPT_VERSION="5.12.8"
 SCRIPT_DATE="2026-12-08"
 KEEPALIVE_HELPER="/usr/local/bin/smart-node-keepalive"
 # 自更新主地址（可改）
@@ -3962,10 +3962,8 @@ install_node_argo() {
         save_info "$UUID" "$PORT" "" "" "" "$SERVER_IP" "argo" ""
         write_link_snapshot "${ARGO_URL:-}" "$UUID" "${WS_PATH:-}" 2>/dev/null || true
         success "节点安装完成！隧道=$mode 协议=${EXTRA_PROTOCOLS:-vless}"
-        # Quick 依赖 nohup+保活；装完自动挂 crontab，避免重启后隧道消失
-        if [[ $mode == "quick" || ${TUNNEL_TYPE:-quick} == "quick" ]]; then
-            ensure_keepalive_installed quiet 2>/dev/null || true
-        fi
+        # 隧道模式依赖 cloudflared nohup；装完自动挂 crontab，避免重启后进程消失
+        ensure_keepalive_installed quiet 2>/dev/null || true
     else
         NODE_MODE="direct"
         save_info "$UUID" "$PORT" "" "" "" "$SERVER_IP" "direct" ""
@@ -4488,6 +4486,7 @@ restart_xray() {
             ARGO_URL=${FIXED_HOST:-$ARGO_URL}
             save_info "$UUID" "$PORT" "" "" "" "$(get_server_addr)" "argo" ""
             write_link_snapshot "${ARGO_URL:-}" "$UUID" "${WS_PATH:-}" 2>/dev/null || true
+            ensure_keepalive_installed quiet 2>/dev/null || true
             success "固定隧道已重启（域名不变: ${ARGO_URL}）"
         else
             start_argo_stack "$PORT" || return
@@ -5070,7 +5069,7 @@ update_script() {
 _write_keepalive_helper() {
     cat > "$KEEPALIVE_HELPER" << 'KEEP'
 #!/bin/sh
-# smart-node keepalive v5.12.7 — argo / direct / hy2 / tuic / anytls + link snapshot
+# smart-node keepalive v5.12.8 — argo / direct / hy2 / tuic / anytls + link snapshot
 INFO="/usr/local/etc/xray/node.info"
 CFG="/usr/local/etc/xray/config.json"
 XRAY="/usr/local/bin/xray"
@@ -5595,6 +5594,7 @@ show_menu() {
     [[ -n $dom ]] && echo -e " 域名: ${YELLOW}${dom}${NC}"
     [[ -n ${EXTRA_PROTOCOLS:-} ]] && echo -e " 协议: ${CYAN}${EXTRA_PROTOCOLS}${NC}"
     [[ -f /root/smart-node.sh ]] && echo -e " 管理: ${CYAN}bash /root/smart-node.sh${NC}"
+    echo -e " 面板: ${CYAN}https://chhjb.github.io/smart-node/${NC}"
     echo -e "${BLUE}================================${NC}"
     echo " 【核心 · 手机SSH建议用 2/4】"
     echo "  1. 安装节点（NAT 推荐 Argo/固定隧道）"
@@ -5764,6 +5764,10 @@ cli_main() {
             esac
             exit 0
             ;;
+        update|更新|升级)
+            update_script
+            exit $?
+            ;;
         help|-h|--help|帮助)
             echo "智能节点脚本 v${SCRIPT_VERSION}"
             echo "用法："
@@ -5793,7 +5797,9 @@ cli_main() {
             echo "  bash smart-node.sh 时钟         时钟检查"
             echo "  bash smart-node.sh 体检         一键体检"
             echo "  bash smart-node.sh 刷新         刷新 Quick 域名并写链接文件"
+            echo "  bash smart-node.sh 更新         更新本脚本到最新版"
             echo "  bash smart-node.sh 帮助         显示本说明"
+            echo "  在线面板: https://chhjb.github.io/smart-node/"
             echo
             echo "协议完全自选（搭配由你决定）："
             echo "  SN_PROTOCOLS=vless,vmess,trojan,ss,hy2,tuic  # 写谁装谁；默认不装 hy2/tuic"

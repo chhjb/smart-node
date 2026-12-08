@@ -6,7 +6,7 @@
 - 其它协议（VMess / Trojan / Hy2 / TUIC / AnyTLS 等）**勾选才安装**
 - 支持 Alpine / Debian 等常见环境
 
-脚本版本以文件内 `SCRIPT_VERSION` 为准（当前 **v5.12.7**）。
+脚本版本以文件内 `SCRIPT_VERSION` 为准（当前 **v5.12.8**）。
 
 ## 快速使用
 
@@ -30,6 +30,7 @@ SN_PROTOCOLS=vless SN_AUTO=1 bash <(curl -fsSL https://raw.githubusercontent.com
 bash /root/smart-node.sh 推荐   # 一行链接
 bash /root/smart-node.sh 状态
 bash /root/smart-node.sh 刷新   # 刷新 Quick 域名并写链接文件
+bash /root/smart-node.sh 更新   # 更新脚本
 bash /root/smart-node.sh 体检
 bash /root/smart-node.sh 清理 --强制
 cat /root/smart-node-link.txt   # 最新推荐链接（隧道就绪后）
