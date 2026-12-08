@@ -1,5 +1,13 @@
 # 变更摘要
 
+## v5.12.5 · 2026-12-08
+- **临时隧道体验升级**（无法锁定 trycloudflare 域名，这是 CF 限制）
+  - 域名变化时自动写 `/root/smart-node-link.txt`（最新推荐链接一行）
+  - 记录 `/usr/local/etc/xray/last_argo_change.txt`（旧→新 + 时间）
+  - 菜单 2 / 24 醒目提示「域名曾变更，请用新链接」
+  - crontab 保活在进程重建后同步更新链接文件
+- 菜单 24 刷新成功后提示 `cat /root/smart-node-link.txt`
+
 ## v5.12.4
 - 脚本头部精简（去掉近百行历史注释，可读性提升）
 - 交接包文档重梳

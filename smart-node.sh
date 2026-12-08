@@ -2,7 +2,7 @@
 # ============================================================
 # 智能节点 smart-node
 # 定位：NAT / 64–256MB 小鸡 · 协议自选 · 默认仅 VLESS 隧道
-# 版本：v5.12.4
+# 版本：v5.12.5
 #
 # 能力摘要
 #   · 隧道：VLESS / VMess / Trojan / SS-WS + Argo（Quick / 固定 Token）
@@ -74,8 +74,8 @@ ANYTLS_PORT=""
 ANYTLS_PASS=""
 ANYTLS_PIDFILE="/tmp/smart-node-anytls.pid"
 ANYTLS_LOG="/tmp/smart-node-anytls.log"
-SCRIPT_VERSION="5.12.4"
-SCRIPT_DATE="2026-10-25"
+SCRIPT_VERSION="5.12.5"
+SCRIPT_DATE="2026-12-08"
 KEEPALIVE_HELPER="/usr/local/bin/smart-node-keepalive"
 # 自更新主地址（可改）
 SCRIPT_RAW_URL="https://raw.githubusercontent.com/chhjb/smart-node/main/smart-node.sh"
@@ -2060,6 +2060,32 @@ stop_argo_stack() {
 # 把日志里的最新域名写回 node.info。进程重连换了域名时，
 # 菜单 2 / 自检 / 订阅都能立刻看到新链接，不用重装。
 # 返回: 0=域名已更新 1=拿不到域名 2=没变化
+# 把当前推荐链接落到固定文件，方便手机 SSH 直接 cat / 下载
+# /root/smart-node-link.txt          — 最新推荐链接（一行）
+# /usr/local/etc/xray/last_argo_change.txt — 最近一次域名变更记录
+write_link_snapshot() {
+    local host=${1:-$ARGO_URL} uid=${2:-$UUID} path=${3:-$WS_PATH} old=${4:-}
+    host=${host#https://}; host=${host#http://}; host=${host%%/*}
+    [[ -z $host || -z $uid ]] && return 1
+    [[ -z $path ]] && path="/argo"
+    [[ $path == /* ]] || path="/$path"
+    local path_q link
+    path_q=$(echo -n "$path" | sed 's|/|%2F|g')
+    link="vless://${uid}@${host}:443?encryption=none&security=tls&type=ws&host=${host}&path=${path_q}&sni=${host}&fp=chrome&alpn=http%2F1.1#智能隧道-${host%%.*}"
+    mkdir -p "$(dirname "$INFO_FILE")" 2>/dev/null || true
+    printf '%s\n' "$link" > /root/smart-node-link.txt 2>/dev/null || true
+    chmod 644 /root/smart-node-link.txt 2>/dev/null || true
+    if [[ -n $old && $old != "$host" ]]; then
+        {
+            echo "time=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date)"
+            echo "old=${old}"
+            echo "new=${host}"
+            echo "link=${link}"
+        } > "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null || true
+    fi
+    return 0
+}
+
 refresh_argo_url() {
     local quiet=${1:-} cur new
     load_info
@@ -2070,6 +2096,8 @@ refresh_argo_url() {
     [[ -z $new ]] && return 1
     if [[ $new == "$cur" ]]; then
         ARGO_URL=$new
+        # 即使没变也刷新落盘，保证 /root/smart-node-link.txt 存在
+        write_link_snapshot "$new" "$UUID" "$WS_PATH" 2>/dev/null || true
         return 2
     fi
     ARGO_URL=$new
@@ -2080,9 +2108,20 @@ refresh_argo_url() {
             echo "ARGO_URL=${new}" >> "$INFO_FILE"
         fi
     fi
+    write_link_snapshot "$new" "$UUID" "$WS_PATH" "$cur" 2>/dev/null || true
     if [[ $quiet != quiet ]]; then
-        [[ -n $cur ]] && warn "Argo 域名已变化：${cur} → ${new}" || success "已获取 Argo 域名: ${new}"
-        warn "域名变了客户端必须重新导入链接（菜单 2）"
+        echo
+        if [[ -n $cur ]]; then
+            warn "======== 临时隧道域名已变化 ========"
+            warn "旧域名: ${cur}"
+            success "新域名: ${new}"
+            warn "客户端必须重新导入下面的新链接（旧链接已失效）"
+        else
+            success "已获取 Argo 域名: ${new}"
+        fi
+        warn "最新链接已写入: /root/smart-node-link.txt"
+        warn "手机可执行: cat /root/smart-node-link.txt"
+        echo
     fi
     return 0
 }
@@ -3153,6 +3192,22 @@ show_link() {
             title "========== 固定隧道节点信息 =========="
         else
             title "========== Argo Quick 节点信息 =========="
+            # 若近期发生过域名变更，醒目提示
+            if [[ -f ${CONFIG_DIR}/last_argo_change.txt ]]; then
+                local _chg_time _chg_old _chg_new
+                _chg_time=$(grep -m1 '^time=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+                _chg_old=$(grep -m1 '^old=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+                _chg_new=$(grep -m1 '^new=' "${CONFIG_DIR}/last_argo_change.txt" 2>/dev/null | cut -d= -f2-)
+                if [[ -n $_chg_new ]]; then
+                    echo -e "${YELLOW}----------------------------------------${NC}"
+                    echo -e "${YELLOW}注意：临时隧道域名曾变更（${_chg_time:-?}）${NC}"
+                    [[ -n $_chg_old ]] && echo -e "${YELLOW}  旧: ${_chg_old}${NC}"
+                    echo -e "${GREEN}  新: ${_chg_new}${NC}"
+                    echo -e "${YELLOW}请用下面【推荐链接】重新导入客户端${NC}"
+                    echo -e "${YELLOW}或执行: cat /root/smart-node-link.txt${NC}"
+                    echo -e "${YELLOW}----------------------------------------${NC}"
+                fi
+            fi
         fi
         echo -e "${CYAN}提示: 优先复制【推荐链接】整行；勿用客户端再导出改过的链接${NC}"
         echo "域名      : $ARGO_URL"
@@ -4972,7 +5027,7 @@ update_script() {
 _write_keepalive_helper() {
     cat > "$KEEPALIVE_HELPER" << 'KEEP'
 #!/bin/sh
-# smart-node keepalive v5.11.2 — argo / direct / hy2 / tuic / anytls
+# smart-node keepalive v5.12.5 — argo / direct / hy2 / tuic / anytls + link snapshot
 INFO="/usr/local/etc/xray/node.info"
 CFG="/usr/local/etc/xray/config.json"
 XRAY="/usr/local/bin/xray"
@@ -5093,6 +5148,15 @@ if [ "$MODE" = "argo" ]; then
     NEW_URL=$(cf_url)
     if [ -n "$NEW_URL" ]; then
       CUR_URL=$(grep -m1 '^ARGO_URL=' "$INFO" 2>/dev/null | cut -d= -f2-)
+      UUID_K=$(grep -m1 '^UUID=' "$INFO" 2>/dev/null | cut -d= -f2-)
+      WSP=$(grep -m1 '^WS_PATH=' "$INFO" 2>/dev/null | cut -d= -f2-)
+      [ -z "$WSP" ] && WSP="/argo"
+      # 路径 URL 编码（仅处理 /）
+      WSP_Q=$(printf '%s' "$WSP" | sed 's|/|%2F|g')
+      if [ -n "$UUID_K" ]; then
+        LINK_K="vless://${UUID_K}@${NEW_URL}:443?encryption=none&security=tls&type=ws&host=${NEW_URL}&path=${WSP_Q}&sni=${NEW_URL}&fp=chrome&alpn=http%2F1.1#智能隧道-quick"
+        printf '%s\n' "$LINK_K" > /root/smart-node-link.txt 2>/dev/null || true
+      fi
       if [ "$NEW_URL" != "$CUR_URL" ]; then
         if grep -q '^ARGO_URL=' "$INFO" 2>/dev/null; then
           tmp="${INFO}.sn.$$"
@@ -5101,6 +5165,11 @@ if [ "$MODE" = "argo" ]; then
           echo "ARGO_URL=${NEW_URL}" >> "$INFO" 2>/dev/null
         fi
         echo "$(date '+%Y-%m-%d %H:%M:%S') argo domain -> ${NEW_URL}" >> "$DLOGF" 2>/dev/null
+        {
+          echo "time=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date)"
+          echo "old=${CUR_URL}"
+          echo "new=${NEW_URL}"
+        } > /usr/local/etc/xray/last_argo_change.txt 2>/dev/null || true
       fi
     fi
   fi
@@ -5708,7 +5777,11 @@ while true; do
                 info "从隧道日志读取最新 Quick 域名..."
                 refresh_argo_url
                 case $? in
-                    0) success "域名已更新" ;;
+                    0)
+                        success "域名已更新"
+                        info "最新推荐链接已写入 /root/smart-node-link.txt"
+                        info "手机: cat /root/smart-node-link.txt"
+                        ;;
                     2) info "域名没变，还是 ${ARGO_URL:-（空）}" ;;
                     *) warn "日志里没有可用域名，隧道可能没在跑 → 先菜单 15 看状态，再菜单 14 重启" ;;
                 esac
