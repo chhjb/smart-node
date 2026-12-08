@@ -85,7 +85,7 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
 </head>
 <body>
 <h1>智能节点<span class="badge">v5.12.7</span></h1>
-<p class="sub">自由勾选协议 · 生成 SSH 命令 · 数据只在本机浏览器</p>
+<p class="sub">自由勾选协议 · 生成 SSH 命令 · 对齐脚本 v5.12.7 · 数据只在本机浏览器</p>
 
 <!-- 智能推荐（可折叠逻辑：始终可见但简短） -->
 <div class="card">
@@ -126,6 +126,8 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
       <label><input type="radio" name="argo" value="quick" checked />临时 Quick</label>
       <label><input type="radio" name="argo" value="named" />固定 Token</label>
     </div>
+    <p class="hint warn" id="quickHint">临时隧道重启后域名会变；脚本会自动保活并写入 /root/smart-node-link.txt</p>
+    <p class="hint ok hidden" id="namedHint">固定隧道域名不变；CF 公共主机名路径必须留空</p>
     <div id="namedBox" class="hidden">
       <span class="fl">CF Token</span>
       <textarea id="cfToken" placeholder="Zero Trust → 隧道 → Token"></textarea>
@@ -189,7 +191,7 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
     <input id="customUrl" type="text" placeholder="https://.../smart-node.sh" autocomplete="off" style="margin-top:6px" />
   </div>
   <label class="chk" style="margin-top:8px"><input type="checkbox" id="pReuse" /><span class="meta"><span class="name">重装沿用 UUID（SN_REUSE）</span></span></label>
-  <p class="hint ok">请把本仓库 smart-node.sh 推到 GitHub 后，把 raw 地址填进「自定义」或改镜像源。</p>
+  <p class="hint ok">默认已指向 github.com/chhjb/smart-node ；也可选镜像或自定义 raw。</p>
 </div>
 
 <!-- 动作 -->
@@ -198,11 +200,14 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
   <div class="seg" id="actSeg">
     <label><input type="radio" name="act" value="install" checked />安装</label>
     <label><input type="radio" name="act" value="link" />链接</label>
+    <label><input type="radio" name="act" value="rec" />推荐</label>
+    <label><input type="radio" name="act" value="refresh" />刷新域名</label>
     <label><input type="radio" name="act" value="sub" />订阅</label>
     <label><input type="radio" name="act" value="status" />状态</label>
     <label><input type="radio" name="act" value="check" />体检</label>
     <label><input type="radio" name="act" value="purge" />清理</label>
   </div>
+  <p class="hint">推荐=只输出一行链接；刷新域名=更新 Quick 并写 /root/smart-node-link.txt；状态含保活与链接文件</p>
   <div class="seg" id="fmtSeg">
     <label><input type="radio" name="fmt" value="one" checked />单行命令</label>
     <label><input type="radio" name="fmt" value="multi" />多行</label>
@@ -214,9 +219,10 @@ footer{margin:16px 0 8px;font-size:.72rem;color:var(--muted);text-align:center}
   </div>
   <div class="box" id="liveSummary">组合：—</div>
   <div class="out" id="outCmd">点击「生成命令」</div>
+  <p class="hint" id="outTip">安装后可用：bash /root/smart-node.sh 状态 | 刷新 | 推荐；或 cat /root/smart-node-link.txt</p>
 </div>
 
-<footer>面板 v5.12.7 · 与脚本 5.12.7+ 对齐 · 无后端</footer>
+<footer>面板 v5.12.7 · 脚本 5.12.7+ · 保活/链接文件/刷新已对齐 · 无后端</footer>
 
 <div class="sticky">
   <div class="inner">
@@ -350,7 +356,7 @@ function assessRisk(){
   if(t.length===1 && t[0]==="vmess"){ score-=12; tips.push("单 VMess 偏弱"); }
   if(t.length===1 && t[0]==="trojan"){ score-=12; tips.push("单 Trojan 建议加 VLESS"); }
   if(t.length && argo()==="named"){ score+=10; good.push("固定隧道"); }
-  if(t.length && argo()==="quick"){ score-=6; tips.push("临时域名会变"); }
+  if(t.length && argo()==="quick"){ score-=6; tips.push("临时域名会变(自动保活+链接文件)"); }
   if(d.indexOf("reality")>=0||d.indexOf("hy2")>=0){ score+=8; good.push("有直连备用"); }
   if(d.indexOf("socks")>=0 && !t.length){ score-=18; tips.push("裸 SOCKS 风险高"); }
   if(d.indexOf("ss-tcp")>=0 && !t.length){ score-=15; tips.push("单独 SS 直连特征明显"); }
@@ -366,6 +372,9 @@ function sync(){
   var hasT=tunnels().length>0;
   $("argoBox").classList.toggle("hidden", !hasT);
   $("namedBox").classList.toggle("hidden", !hasT || argo()!=="named");
+  var qh=$("quickHint"), nh=$("namedHint");
+  if(qh) qh.classList.toggle("hidden", !hasT || argo()==="named");
+  if(nh) nh.classList.toggle("hidden", !hasT || argo()!=="named");
   $("customBox").classList.toggle("hidden", $("scriptSrc").value!=="custom");
 
   [["pReality","portBoxReality"],["pHy2","portBoxHy2"],["pTuic","portBoxTuic"],
@@ -438,8 +447,20 @@ function scriptCmd(){
 function buildCmd(){
   var a=act();
   if(a!=="install"){
-    var map={link:"链接",sub:"订阅",status:"状态",check:"体检",purge:"清理 --强制"};
-    return "bash /root/smart-node.sh "+(map[a]||"链接");
+    var map={
+      link:"链接",
+      rec:"推荐",
+      refresh:"刷新",
+      sub:"订阅",
+      status:"状态",
+      check:"体检",
+      purge:"清理 --强制"
+    };
+    var cmd="bash /root/smart-node.sh "+(map[a]||"链接");
+    if(a==="rec") cmd += "  # 一行推荐链接；也可: cat /root/smart-node-link.txt";
+    if(a==="refresh") cmd += "  # 刷新 Quick 域名并写链接文件";
+    if(a==="status") cmd += "  # 含保活/链接文件/域名变更";
+    return cmd;
   }
   var parts=envParts(), body=scriptCmd();
   if(fmt()==="multi" && parts.length){
