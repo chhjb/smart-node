@@ -29,14 +29,21 @@ SN_PROTOCOLS=vless SN_AUTO=1 bash <(curl -fsSL https://raw.githubusercontent.com
 ```bash
 bash /root/smart-node.sh 推荐   # 一行链接
 bash /root/smart-node.sh 状态
+bash /root/smart-node.sh 刷新   # 刷新 Quick 域名并写链接文件
 bash /root/smart-node.sh 体检
 bash /root/smart-node.sh 清理 --强制
+cat /root/smart-node-link.txt   # 最新推荐链接（隧道就绪后）
 ```
 
-## 网页面板
+## 网页面板（在线）
 
-`panel.html` 纯静态、无后端。浏览器打开，或开启 GitHub Pages。
+**直接打开：** https://chhjb.github.io/smart-node/
 
+- 纯静态、无后端，手机浏览器可用
+- 源文件：`index.html`（与 `smart-node-panel.html` 同内容）
+- 可生成：安装 / 推荐 / 刷新域名 / 状态 / 体检 / 清理 等命令
+
+本地打开：下载 `index.html` 用浏览器打开即可。  
 上传说明见 [GITHUB_UPLOAD.md](GITHUB_UPLOAD.md)。
 
 ## 主要环境变量
@@ -55,18 +62,22 @@ bash /root/smart-node.sh 清理 --强制
 
 ```
 smart-node.sh
-panel.html
+index.html
+smart-node-panel.html
 README.md
 LICENSE
 CHANGELOG.md
 DEPLOY.md
 GITHUB_UPLOAD.md
+HANDOFF.md
+STATUS.md
 ```
 
 ## 注意
 
 - CF 固定隧道：Public Hostname **路径留空**
-- 将面板/文档中的 `<你的用户名>` 换成实际 GitHub 用户名与仓库名
+- 临时 Quick 隧道重启后域名会变；脚本会保活并写入 `/root/smart-node-link.txt`
+- 要域名长期不变请用固定隧道（Token + 域名）
 
 ## License
 
